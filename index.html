@@ -374,6 +374,84 @@ function Login({onLogin}){
       h("div",{style:{color:"rgba(255,255,255,0.25)",fontSize:10,textAlign:"center",marginTop:12}},"גישה מורשית לסגל בלבד")));
 }
 
+const Y4_KIND={course:{l:"קורס",bg:"#F5F3FF",c:"#5B21B6"},acad:{l:"יום לימוד אקדמי",bg:"#ECFEFF",c:"#0E7490"},exam:{l:"הכנה לבחינה",bg:"#FCE7F3",c:"#9D174D"}};
+const Y4_DAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
+function y4Day(d){if(!d)return"";const x=new Date(d+"T12:00:00");return isNaN(x)?"":Y4_DAYS[x.getDay()];}
+function y4Fmt(d){if(!d)return"";const p=d.split("-");return p.length<3?d:(+p[2])+"."+(+p[1])+"."+p[0].slice(2);}
+function y4Group(plan){const ps=plan.periods||[];const rows=y4Sort(plan.rows||[]);const g=ps.map(p=>({p,rows:[]}));if(!g.length)return g;rows.forEach(r=>{let i=ps.findIndex(p=>p.id&&p.id===r.pid);if(i<0){if(r.kind==="acad"&&ps.length>1)i=1;else{i=0;ps.forEach((p,j)=>{if(p.from&&r.date>=p.from&&(!ps[i].from||p.from>=ps[i].from))i=j;});}}g[i].rows.push(r);});return g;}
+function y4T(m){m=Math.round(m*60);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");}
+function y4Fill(plan){const cur={};const rows=(plan.rows||[]).map(r=>({...r}));rows.forEach(r=>{if(r.st&&r.en)return;const hr=+r.hrs||0;const s0=cur[r.date]==null?9:cur[r.date];if(!r.st)r.st=y4T(s0);if(!r.en)r.en=y4T(s0+hr);const e=r.en.split(":");cur[r.date]=(+e[0])+(+e[1])/60;});return {...plan,periods:(plan.periods||[]).map((p,i)=>p.id?p:{...p,id:"p"+i}),rows};}
+function y4Sort(a){return a.map((r,i)=>[r,i]).sort((x,y)=>(x[0].date||"").localeCompare(y[0].date||"")||x[1]-y[1]).map(z=>z[0]);}
+function y4Rows(){
+  let n=0;const R=(date,course,hrs,mode,note,kind)=>({id:"r"+(n++),date,to:"",course,hrs,mode,note:note||"",kind:kind||"course"});
+  const pair=(d,i,m)=>[R(d,"קורס מלווה בי״ח – מפגש "+i,3,m),R(d,"גישות טיפוליות חדשניות – מפגש "+i,4,m)].map(r=>({...r,kind:"acad"}));
+  return [
+    R("2027-10-28","GCP – לאחר הכנה עצמית",6,"זום","לפני פתיחת הסמסטר"),
+    R("2027-10-31","נוכחות דיגיטלית – מפגש 1",6,"פרונטלי","פתיחת שנת הלימודים"),
+    R("2027-11-01","תזונה מבוססת ראיות – מפגש 1",6,"פרונטלי"),
+    R("2027-11-02","נוכחות דיגיטלית – מפגש 2",6,"זום"),
+    R("2027-11-03","תזונה מבוססת ראיות – מפגש 2",6,"פרונטלי"),
+    R("2027-11-07","נוכחות דיגיטלית – מפגש 3",6,"זום"),
+    R("2027-11-08","תזונה מבוססת ראיות – מפגש 3",6,"זום"),
+    R("2027-11-09","נוכחות דיגיטלית – מפגש 4",6,"פרונטלי"),
+    R("2027-11-10","תזונה מבוססת ראיות – מפגש 4",6,"פרונטלי"),
+    {...R("2027-11-11","קורס מלווה בי״ח – מפגש מקדים",4,"פרונטלי","מפגש מקדים"),kind:"acad"},
+    {...R("2027-11-11","גישות טיפוליות חדשניות – מפגש מקדים",4,"פרונטלי","מפגש מקדים"),kind:"acad"},
+    ...pair("2027-11-25",2,"פרונטלי"),...pair("2027-12-09",3,"זום"),...pair("2027-12-23",4,"פרונטלי"),...pair("2028-01-06",5,"זום"),
+    ...pair("2028-01-20",6,"פרונטלי"),...pair("2028-02-03",7,"זום"),...pair("2028-02-17",8,"זום"),...pair("2028-03-02",9,"פרונטלי"),
+    R("2028-03-08","הכנה לבחינה הממשלתית – מפגש 1",6,"","","exam"),
+    R("2028-03-09","הכנה לבחינה הממשלתית – מפגש 2",6,"","","exam"),
+    R("2028-03-15","הכנה לבחינה הממשלתית – מפגש 3",6,"","","exam"),
+    R("2028-03-16","הכנה לבחינה הממשלתית – מפגש 4",6,"","","exam")
+  ];
+}
+const DEFAULT_Y4PLAN=y4Fill({periods:[{name:"לפני הכשרה בבי״ח",from:"2027-10-28",to:"2027-11-13",note:"GCP, שבועיים ראשונים של הסמסטר ומפגשים מקדימים"},{name:"הכשרה בבי״ח",from:"2027-11-14",to:"2028-03-02",note:"ימים א׳–ה׳, 6 שעות ביום. 70 ימי הכשרה = 420 שעות (נדרש 418). אחת לשבועיים יום ה׳ הוא יום לימוד אקדמי במקום הכשרה."},{name:"לאחר הכשרה בבי״ח",from:"2028-03-08",to:"2028-03-16",note:"שבועיים מרוכזים של הכנה לבחינה הממשלתית"}],rows:y4Rows(),notes:"ימי שלישי נשארים פנויים עבור תואר שני למצטיינים. הבחינה הממשלתית המשוערת: תחילת מאי 2028."});
+function y4PDF(plan,acY,only){
+  const rows=y4Sort(plan.rows||[]);
+  const trf=r=>{const k=Y4_KIND[r.kind]||Y4_KIND.course;const d=y4Fmt(r.date);return '<tr style="background:'+k.bg+'"><td>'+d+'</td><td>'+y4Day(r.date)+'</td><td style="text-align:right">'+(r.course||"")+'</td><td>'+(r.st&&r.en?r.st+" – "+r.en:"")+'</td><td>'+(r.hrs||"")+'</td><td>'+(r.mode||"")+'</td><td style="text-align:right">'+(r.note||"")+'</td></tr>';};
+  const tr=y4Group(plan).filter((g,i)=>only==null||only===i).map(g=>'<tr><td colspan="7" style="background:#EDE9FE;color:#3B0764;font-weight:700;text-align:right;padding:6px">'+g.p.name+' ('+y4Fmt(g.p.from)+' – '+y4Fmt(g.p.to)+')'+(g.p.note?' — '+g.p.note:'')+'</td></tr>'+g.rows.map(trf).join('')).join('');
+  const tot=y4Group(plan).filter((g,i)=>only==null||only===i).reduce((s,g)=>s+g.rows.reduce((a,r)=>a+(+r.hrs||0),0),0);
+  const win=window.open("","_blank");if(!win)return;
+  win.document.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;direction:rtl;padding:16px;font-size:11px}h1{font-size:15px;color:#3B0764;text-align:center;margin:0 0 3px}.sub{text-align:center;color:#6B7280;font-size:10px;margin-bottom:10px}table{width:100%;border-collapse:collapse}th{background:#F5F3FF;color:#5B21B6;padding:6px 4px;border:1px solid #DDD6FE}td{border:1px solid #E5E7EB;padding:4px 5px;text-align:center}@media print{@page{size:A4 landscape;margin:1cm}.np{display:none}}</style></head><body><h1>המחלקה למדעי התזונה - אריאל</h1><div class="sub">שנה ד׳ – תוכנית לפי תאריכים'+(only==null?'':' – '+plan.periods[only].name)+' | '+acY+'</div><table><thead><tr><th>תאריך</th><th>יום</th><th>קורס</th><th>שעות</th><th>שעות אקדמיות</th><th>אופן</th><th>הערות</th></tr></thead><tbody>'+tr+'</tbody></table><div style="margin-top:8px">סה״כ שעות אקדמיות (ללא הכשרה): '+tot+'</div><div style="margin-top:6px;color:#6B7280">'+(plan.notes||"")+'</div><div class="np" style="margin-top:12px;text-align:center"><button onclick="window.print()" style="padding:8px 20px;background:#7C3AED;color:#fff;border:none;border-radius:7px;font-size:13px;cursor:pointer">הדפס / PDF</button></div></body></html>');
+  win.document.close();
+}
+function Y4Plan({plan,onChange,acY}){
+  const rows=plan.rows||[];
+  const upd=(id,f,v)=>onChange({...plan,rows:rows.map(r=>r.id===id?{...r,[f]:v}:r)});
+  const del=id=>{if(window.confirm("למחוק את השורה?"))onChange({...plan,rows:rows.filter(r=>r.id!==id)});};
+  const add=kind=>onChange({...plan,rows:[...rows,{id:"r"+Date.now(),date:"",to:"",course:"",hrs:6,mode:"",note:"",kind,st:"09:00",en:"15:00"}]});
+  const groups=y4Group(plan);const addP=()=>onChange({...plan,periods:[...(plan.periods||[]),{id:"p"+Date.now(),name:"תקופה חדשה",from:"",to:"",note:""}]});const delP=i=>{if(window.confirm("למחוק את התקופה? השורות שלה יועברו לתקופה אחרת."))onChange({...plan,periods:plan.periods.filter((p,j)=>j!==i)});};const updP=(i,f,v)=>onChange({...plan,periods:plan.periods.map((p,j)=>j===i?{...p,[f]:v}:p)});
+  const tot=rows.reduce((s,r)=>s+(+r.hrs||0),0);
+  const inp={border:"1px solid #E5E7EB",borderRadius:6,padding:"4px 6px",fontSize:11,fontFamily:"inherit",width:"100%",boxSizing:"border-box"};
+  const th={padding:"7px 5px",background:"#F5F3FF",color:"#5B21B6",fontSize:11,fontWeight:700,border:"1px solid #DDD6FE",whiteSpace:"nowrap"};
+  return h("div",{style:{padding:14}},
+    h("div",{style:{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:10}},
+      h("div",{style:{fontWeight:700,fontSize:14,color:"#3B0764"}},"שנה ד׳ – תוכנית לפי תאריכים ("+acY+")"),
+      h("div",{style:{flex:1}}),
+      h("span",{style:{fontSize:11,color:"#6B7280"}},"סה״כ שעות אקדמיות: "+tot),
+      h("button",{onClick:()=>add("course"),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #DDD6FE",background:"#fff",color:"#5B21B6",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ קורס"),
+      h("button",{onClick:addP,style:{padding:"5px 10px",borderRadius:8,border:"1px solid #FDE68A",background:"#fff",color:"#92400E",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ תקופה"),
+      h("button",{onClick:()=>add("acad"),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #A5F3FC",background:"#fff",color:"#0E7490",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ יום לימוד"),
+            [[null,"🖨️ הכל"]].concat((plan.periods||[]).map((p,i)=>[i,"🖨️ "+p.name])).map(([ix,l])=>h("button",{key:"pdf"+ix,onClick:()=>y4PDF(plan,acY,ix),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #DDD6FE",background:"#fff",color:"#5B21B6",fontSize:11,fontWeight:600,cursor:"pointer"}},l))),
+    h("div",{style:{overflowX:"auto"}},
+      h("table",{style:{width:"100%",borderCollapse:"collapse",minWidth:1080}},
+        h("thead",null,h("tr",null,["סוג","תאריך","יום","קורס / תיאור","תקופה","התחלה","סיום","שעות","אופן","הערות",""].map((t,i)=>h("th",{key:i,style:th},t)))),
+        h("tbody",null,groups.map((g,gi)=>[h("tr",{key:"p"+gi},h("td",{colSpan:10,style:{background:"#EDE9FE",padding:"8px 8px",border:"1px solid #DDD6FE"}},h("div",{style:{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}},h("input",{value:g.p.name,onChange:e=>updP(gi,"name",e.target.value),style:{...inp,width:170,fontWeight:700,color:"#3B0764",fontSize:13}}),h("input",{type:"date",value:g.p.from,onChange:e=>updP(gi,"from",e.target.value),style:{...inp,width:130}}),h("span",null,"–"),h("input",{type:"date",value:g.p.to,onChange:e=>updP(gi,"to",e.target.value),style:{...inp,width:130}}),h("input",{value:g.p.note||"",onChange:e=>updP(gi,"note",e.target.value),style:{...inp,flex:1,minWidth:200}}),h("button",{onClick:()=>delP(gi),title:"מחק תקופה",style:{border:"none",background:"none",color:"#DC2626",cursor:"pointer",fontSize:14}},"✕"))))].concat(g.rows.map(r=>{const k=Y4_KIND[r.kind]||Y4_KIND.course;const td={border:"1px solid #E5E7EB",padding:3,background:k.bg};
+          return h("tr",{key:r.id},
+            h("td",{style:td},h("select",{value:r.kind,onChange:e=>upd(r.id,"kind",e.target.value),style:{...inp,color:k.c,fontWeight:600}},Object.entries(Y4_KIND).map(([key,v])=>h("option",{key,value:key},v.l)))),
+            h("td",{style:td},h("input",{type:"date",value:r.date||"",onChange:e=>upd(r.id,"date",e.target.value),style:inp})),
+            h("td",{style:{...td,textAlign:"center",fontSize:11,color:"#374151",whiteSpace:"nowrap"}},y4Day(r.date)),
+            h("td",{style:td},h("input",{value:r.course||"",onChange:e=>upd(r.id,"course",e.target.value),style:inp})),
+            h("td",{style:{...td,width:120}},h("select",{value:r.pid||"",onChange:e=>upd(r.id,"pid",e.target.value),style:inp},h("option",{value:""},"אוטומטי ("+g.p.name+")"),(plan.periods||[]).map(p=>h("option",{key:p.id,value:p.id},p.name)))),
+            h("td",{style:{...td,width:85}},h("input",{type:"time",value:r.st||"",onChange:e=>upd(r.id,"st",e.target.value),style:inp})),
+            h("td",{style:{...td,width:85}},h("input",{type:"time",value:r.en||"",onChange:e=>upd(r.id,"en",e.target.value),style:inp})),
+            h("td",{style:{...td,width:60}},h("input",{type:"number",value:r.hrs===0||r.hrs?r.hrs:"",onChange:e=>upd(r.id,"hrs",e.target.value===""?"":+e.target.value),style:inp})),
+            h("td",{style:{...td,width:95}},h("select",{value:r.mode||"",onChange:e=>upd(r.id,"mode",e.target.value),style:inp},h("option",{value:""},"—"),h("option",{value:"פרונטלי"},"פרונטלי"),h("option",{value:"זום"},"זום"))),
+            h("td",{style:td},h("input",{value:r.note||"",onChange:e=>upd(r.id,"note",e.target.value),style:inp})),
+            h("td",{style:{...td,width:30,textAlign:"center"}},h("button",{onClick:()=>del(r.id),style:{border:"none",background:"none",color:"#DC2626",cursor:"pointer",fontSize:14}},"✕")));})))))),
+    h("div",{style:{marginTop:10}},h("div",{style:{fontSize:11,color:"#6B7280",marginBottom:3}},"הערות כלליות"),
+      h("textarea",{value:plan.notes||"",onChange:e=>onChange({...plan,notes:e.target.value}),rows:2,style:{...inp,resize:"vertical"}})));
+}
 function App(){
   const fresh=()=>JSON.parse(JSON.stringify(DEFAULT_SCHED));
   const[user,sUser]=useState(null);
@@ -382,6 +460,8 @@ function App(){
   const[banners,setBanners]=useState(()=>JSON.parse(JSON.stringify(DEFAULT_BANNERS)));
   const[sc,setSc]=useState(()=>JSON.parse(JSON.stringify(DEFAULT_STAFF_COLORS)));
   const[zoomDays,setZoomDays]=useState(()=>JSON.parse(JSON.stringify(DEFAULT_ZOOM)));
+  const[y4plan,setY4plan]=useState(()=>JSON.parse(JSON.stringify(DEFAULT_Y4PLAN)));
+  const y4Timer=useRef(null);
   const[dbSt,setDbSt]=useState("loading");
   const[ay,sAy]=useState("y1a");
   const[view,sView]=useState("schedule");
@@ -407,6 +487,8 @@ function App(){
     }).catch(()=>setDbSt("error"));
   },[acY]);
 
+  useEffect(()=>{const yk=getYK(acY);if(yk!=="tshpch")return;dbLoad("y4plan_"+yk).then(d=>{setY4plan((d&&d.periods)?y4Fill(d):JSON.parse(JSON.stringify(DEFAULT_Y4PLAN)));});const ch=dbSub("y4plan_"+yk,nd=>setY4plan(nd));return()=>sb.removeChannel(ch);},[acY]);
+  const handleY4=useCallback((nd)=>{setY4plan(nd);clearTimeout(y4Timer.current);setSaving(true);y4Timer.current=setTimeout(async()=>{const ok=await dbSave("y4plan_"+getYK(acY),nd);setSaving(false);setDbSt(ok?"ok":"error");},700);},[acY]);
   useEffect(()=>{const yk=getYK(acY);const ch=dbSub("sched_"+yk,nd=>setSched(nd));return()=>sb.removeChannel(ch);},[acY]);
   useEffect(()=>{const yk=getYK(acY);const ch=dbSub("staff_"+yk,nd=>setStaff(nd));return()=>sb.removeChannel(ch);},[acY]);
   useEffect(()=>{const yk=getYK(acY);const ch=dbSub("banners_"+yk,nd=>setBanners(nd));return()=>sb.removeChannel(ch);},[acY]);
@@ -474,7 +556,8 @@ function App(){
         h("span",{style:{fontSize:10,color:"#9CA3AF",fontWeight:600}},"סגל:"),
         Object.entries(sc).map(([n,v])=>h("span",{key:n,style:{background:v.bg,color:v.c,borderRadius:99,padding:"2px 9px",fontSize:11,fontWeight:600,border:"1px solid "+v.c+"25"}},v.full||n))),
       h("div",{style:{background:"#fff",borderRadius:13,border:"0.5px solid #EDE9FE",overflow:"hidden"}},
-        view==="schedule"&&h(Grid,{yid:ay,sched,banners,sc,zoomDays,cSet,onEdit:(d,sH,c)=>sModal({day:d,startH:sH,cell:c}),onBannerEdit:(yid,cur)=>setBannerModal({yid,cur}),onToggleZoom:handleToggleZoom}),
+        view==="schedule"&&(ay==="y4a")&&getYK(acY)==="tshpch"&&h(Y4Plan,{plan:y4plan,onChange:handleY4,acY}),
+        view==="schedule"&&!((ay==="y4a")&&getYK(acY)==="tshpch")&&h(Grid,{yid:ay,sched,banners,sc,zoomDays,cSet,onEdit:(d,sH,c)=>sModal({day:d,startH:sH,cell:c}),onBannerEdit:(yid,cur)=>setBannerModal({yid,cur}),onToggleZoom:handleToggleZoom}),
         view==="stats"&&h(StatsPanel,{staff,sched,sc,onUpdate:handleStaffUpdate}),
         view==="conflicts"&&h(ConflictsPanel,{cfls}))),
     pdfOpen&&h("div",{style:{position:"fixed",inset:0,zIndex:99},onClick:()=>setPdf(false)}),
