@@ -374,13 +374,13 @@ function Login({onLogin}){
       h("div",{style:{color:"rgba(255,255,255,0.25)",fontSize:10,textAlign:"center",marginTop:12}},"גישה מורשית לסגל בלבד")));
 }
 
-const Y4_KIND={course:{l:"קורס",bg:"#F5F3FF",c:"#5B21B6"},acad:{l:"יום לימוד אקדמי",bg:"#ECFEFF",c:"#0E7490"},exam:{l:"הכנה לבחינה",bg:"#FCE7F3",c:"#9D174D"}};
+const Y4_KIND={course:{l:"קורס",bg:"#F5F3FF",c:"#5B21B6"},acad:{l:"יום לימוד בהכשרה",bg:"#ECFEFF",c:"#0E7490"}};
 const Y4_DAYS=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
 function y4Day(d){if(!d)return"";const x=new Date(d+"T12:00:00");return isNaN(x)?"":Y4_DAYS[x.getDay()];}
 function y4Fmt(d){if(!d)return"";const p=d.split("-");return p.length<3?d:(+p[2])+"."+(+p[1])+"."+p[0].slice(2);}
 function y4Group(plan){const ps=plan.periods||[];const rows=y4Sort(plan.rows||[]);const g=ps.map(p=>({p,rows:[]}));if(!g.length)return g;rows.forEach(r=>{let i=ps.findIndex(p=>p.id&&p.id===r.pid);if(i<0){if(r.kind==="acad"&&ps.length>1)i=1;else{i=0;ps.forEach((p,j)=>{if(p.from&&r.date>=p.from&&(!ps[i].from||p.from>=ps[i].from))i=j;});}}g[i].rows.push(r);});return g;}
 function y4T(m){m=Math.round(m*60);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");}
-function y4Fill(plan){const cur={};const rows=(plan.rows||[]).map(r=>({...r}));rows.forEach(r=>{if(r.st&&r.en)return;const hr=+r.hrs||0;const s0=cur[r.date]==null?9:cur[r.date];if(!r.st)r.st=y4T(s0);if(!r.en)r.en=y4T(s0+hr);const e=r.en.split(":");cur[r.date]=(+e[0])+(+e[1])/60;});return {...plan,periods:(plan.periods||[]).map((p,i)=>p.id?p:{...p,id:"p"+i}),rows};}
+function y4Fill(plan){const cur={};const rows=(plan.rows||[]).map(r=>({...r,kind:Y4_KIND[r.kind]?r.kind:"course"}));rows.forEach(r=>{if(r.st&&r.en)return;const hr=+r.hrs||0;const s0=cur[r.date]==null?9:cur[r.date];if(!r.st)r.st=y4T(s0);if(!r.en)r.en=y4T(s0+hr);const e=r.en.split(":");cur[r.date]=(+e[0])+(+e[1])/60;});return {...plan,periods:(plan.periods||[]).map((p,i)=>p.id?p:{...p,id:"p"+i}),rows};}
 function y4Sort(a){return a.map((r,i)=>[r,i]).sort((x,y)=>(x[0].date||"").localeCompare(y[0].date||"")||x[1]-y[1]).map(z=>z[0]);}
 function y4Rows(){
   let n=0;const R=(date,course,hrs,mode,note,kind)=>({id:"r"+(n++),date,to:"",course,hrs,mode:mode||"",note:note||"",kind:kind||"course"});
@@ -388,27 +388,27 @@ function y4Rows(){
   const pair=(d,i,m)=>[AC(d,"קורס מלווה בי״ח – מפגש "+i,4,m),AC(d,"גישות טיפוליות חדשניות – מפגש "+i,4,m)];
   return [
     R("2027-10-27","GCP – לאחר הכנה עצמית",6,"זום","לפני פתיחת הסמסטר"),
-    AC("2027-10-28","קורס מלווה בי״ח – מפגש מקדים (מפגש 1)",4,"פרונטלי","מפגש מקדים"),
-    AC("2027-10-28","גישות טיפוליות חדשניות – מפגש מקדים (מפגש 1)",4,"פרונטלי","מפגש מקדים"),
+    {...AC("2027-10-28","קורס מלווה בי״ח – מפגש מקדים (מפגש 1)",4,"פרונטלי","מפגש מקדים"),pid:"p0"},
+    {...AC("2027-10-28","גישות טיפוליות חדשניות – מפגש מקדים (מפגש 1)",4,"פרונטלי","מפגש מקדים"),pid:"p0"},
     ...pair("2027-11-11",2,"פרונטלי"),...pair("2027-11-25",3,"זום"),...pair("2027-12-09",4,"פרונטלי"),...pair("2027-12-23",5,"זום"),
     ...pair("2028-01-06",6,"פרונטלי"),
     AC("2028-01-20","קורס מלווה בי״ח – מפגש 7",4,"פרונטלי"),AC("2028-01-20","גישות טיפוליות חדשניות – מפגש 7",4,"פרונטלי"),
     AC("2028-02-03","גישות טיפוליות חדשניות – מפגש 8",8,"פרונטלי"),
-    R("2028-02-23","הכנה לבחינה הממשלתית – מפגש 1",6,"","","exam"),
+    R("2028-02-23","הכנה לבחינה הממשלתית – מפגש 1",6),
     R("2028-02-27","נוכחות דיגיטלית – מפגש 1",6),
     R("2028-02-28","תזונה מבוססת ראיות – מפגש 1",6),
-    R("2028-03-01","הכנה לבחינה הממשלתית – מפגש 2",6,"","","exam"),
+    R("2028-03-01","הכנה לבחינה הממשלתית – מפגש 2",6),
     R("2028-03-05","נוכחות דיגיטלית – מפגש 2",6),
     R("2028-03-06","תזונה מבוססת ראיות – מפגש 2",6),
-    R("2028-03-08","הכנה לבחינה הממשלתית – מפגש 3",6,"","","exam"),
-    R("2028-03-15","הכנה לבחינה הממשלתית – מפגש 4",6,"","","exam"),
+    R("2028-03-08","הכנה לבחינה הממשלתית – מפגש 3",6),
+    R("2028-03-15","הכנה לבחינה הממשלתית – מפגש 4",6),
     R("2028-03-19","נוכחות דיגיטלית – מפגש 3",6),
     R("2028-03-20","תזונה מבוססת ראיות – מפגש 3",6),
     R("2028-03-26","נוכחות דיגיטלית – מפגש 4",6),
     R("2028-03-27","תזונה מבוססת ראיות – מפגש 4",6)
   ];
 }
-const DEFAULT_Y4PLAN=y4Fill({periods:[{name:"לפני הכשרה בבי״ח",from:"2027-10-27",to:"2027-10-30",note:"GCP – הכנה עצמית ומפגש זום"},{name:"הכשרה בבי״ח",from:"2027-10-31",to:"2028-02-22",note:"תחילת ההכשרה 31.10.27, סיום 15.2.28. ימים א׳–ה׳, 6 שעות ביום; אחת לשבועיים יום ה׳ הוא יום לימוד אקדמי. 78 ימי פעילות, 7 ימי לימוד אקדמיים, חנוכה 27.12.27 – 70 ימי הכשרה = 420 שעות (נדרש 418). ימי השלמה בבתי החולים 16–22.2.28 (עד 30 שעות), במידת הצורך."},{name:"לאחר הכשרה בבי״ח",from:"2028-02-23",to:"2028-03-27",note:"ימי א׳ – נוכחות דיגיטלית, ב׳ – תזונה מבוססת ראיות, ד׳ – הכנה לבחינה הממשלתית. חופשת תענית אסתר ופורים 9–13.3.28; פתיחת סמסטר ב׳ 14.3.28."}],rows:y4Rows(),notes:"חלופה ב׳. פתיחת שנת הלימודים 31.10.27. ימי שלישי נשארים פנויים ללימודי תואר שני למצטיינים. בחינה ממשלתית משוערת: תחילת מאי 2028."});
+const DEFAULT_Y4PLAN=y4Fill({periods:[{name:"לפני הכשרה בבי״ח",from:"2027-10-27",to:"2027-10-30",note:"GCP – הכנה עצמית ומפגש זום, ומפגשים מקדימים של קורס מלווה בתי חולים וגישות טיפוליות חדשניות"},{name:"הכשרה בבי״ח",from:"2027-10-31",to:"2028-02-22",note:"תחילת ההכשרה 31.10.27, סיום 15.2.28. ימים א׳–ה׳, 6 שעות ביום; אחת לשבועיים יום ה׳ הוא יום לימוד בהכשרה. 78 ימי פעילות, 7 ימי לימוד אקדמיים, חנוכה 27.12.27 – 70 ימי הכשרה = 420 שעות (נדרש 418). ימי השלמה בבתי החולים 16–22.2.28 (עד 30 שעות), במידת הצורך."},{name:"לאחר הכשרה בבי״ח",from:"2028-02-23",to:"2028-03-27",note:"ימי א׳ – נוכחות דיגיטלית, ב׳ – תזונה מבוססת ראיות, ד׳ – הכנה לבחינה הממשלתית. חופשת תענית אסתר ופורים 9–13.3.28; פתיחת סמסטר ב׳ 14.3.28."}],rows:y4Rows(),notes:"חלופה ב׳. פתיחת שנת הלימודים 31.10.27. ימי שלישי נשארים פנויים ללימודי תואר שני למצטיינים. בחינה ממשלתית משוערת: תחילת מאי 2028."});
 function y4PDF(plan,acY,only){
   const rows=y4Sort(plan.rows||[]);
   const trf=r=>{const k=Y4_KIND[r.kind]||Y4_KIND.course;const d=y4Fmt(r.date);return '<tr style="background:'+k.bg+'"><td>'+d+'</td><td>'+y4Day(r.date)+'</td><td style="text-align:right">'+(r.course||"")+'</td><td>'+(r.st&&r.en?r.st+" – "+r.en:"")+'</td><td>'+(r.hrs||"")+'</td><td>'+(r.mode||"")+'</td><td style="text-align:right">'+(r.note||"")+'</td></tr>';};
@@ -434,8 +434,7 @@ function Y4Plan({plan,onChange,acY}){
       
       h("button",{onClick:addP,style:{padding:"5px 10px",borderRadius:8,border:"1px solid #FDE68A",background:"#fff",color:"#92400E",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ תקופה"),
       h("button",{onClick:()=>add("course"),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #DDD6FE",background:"#fff",color:"#5B21B6",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ קורס"),
-      h("button",{onClick:()=>add("acad"),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #A5F3FC",background:"#fff",color:"#0E7490",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ יום לימוד"),
-      h("button",{onClick:()=>add("exam"),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #FBCFE8",background:"#fff",color:"#9D174D",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ הכנה לבחינה"),
+      h("button",{onClick:()=>add("acad"),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #A5F3FC",background:"#fff",color:"#0E7490",fontSize:11,fontWeight:600,cursor:"pointer"}},"+ יום לימוד בהכשרה"),
       [[null,"🖨️ הכל"]].concat((plan.periods||[]).map((p,i)=>[i,"🖨️ "+p.name])).map(([ix,l])=>h("button",{key:"pdf"+ix,onClick:()=>y4PDF(plan,acY,ix),style:{padding:"5px 10px",borderRadius:8,border:"1px solid #DDD6FE",background:"#fff",color:"#5B21B6",fontSize:11,fontWeight:600,cursor:"pointer"}},l))),
     h("div",{style:{overflowX:"auto"}},
       h("table",{style:{width:"100%",borderCollapse:"collapse",minWidth:1080}},
