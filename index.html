@@ -69,7 +69,7 @@ function computeLecSchedule(sched){
 
 function getConflicts(sched,sc){
   const m={};
-  YTABS.forEach(t=>{const yd=sched[t.id]||{};DAYS.forEach(day=>{(yd[day]||[]).forEach(c=>{if(!c||!c.lec||!isStaff(c.lec,sc))return;for(let hh=c.startH;hh<c.endH;hh++){const k=t.sem+"|"+c.lec+"|"+day+"|"+hh;if(!m[k])m[k]=[];m[k].push({yid:t.id,course:c.course,startH:c.startH});}});});});
+  YTABS.forEach(t=>{const yd=sched[t.id]||{};DAYS.forEach(day=>{(yd[day]||[]).forEach(c=>{if(!c||!c.lec||!isStaff(c.lec,sc))return;for(let hh=c.startH;hh<c.endH;hh++){const k=t.sem+"|"+c.lec+"|"+day+"|"+hh+"|"+t.id.slice(0,2);if(!m[k])m[k]=[];if(m[k].some(x=>x.yid===t.id&&x.course===c.course))continue;m[k].push({yid:t.id,course:c.course,startH:c.startH});}});});});
   const seen=new Set();
   return Object.entries(m).filter(([,s])=>s.length>1).map(([k,slots])=>{const[sem,lec,day]=k.split("|");const uk=sem+"|"+lec+"|"+day+"|"+slots[0].startH;if(seen.has(uk))return null;seen.add(uk);return{sem,lec,day,slots};}).filter(Boolean);
 }
