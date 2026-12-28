@@ -75,7 +75,8 @@ function getConflicts(sched,sc){
 }
 
 // ══ PDF — per year OR per lecturer ══
-function exportPDF(yid,sched,banners,sc,zoomDays,label,acY){
+const GRID_PDF_STYLE='*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;direction:rtl;padding:16px;font-size:11px}h1{font-size:15px;color:#3B0764;text-align:center;margin-bottom:3px}.sub{text-align:center;color:#6B7280;font-size:10px;margin-bottom:10px}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#F5F3FF;color:#5B21B6;font-size:11px;font-weight:700;padding:6px 3px;border:1px solid #DDD6FE;text-align:center}th.z{background:#DBEFFE;color:#0369A1}td{border:1px solid #E5E7EB;vertical-align:top;height:38px}.tc{background:#FAFAFA;color:#9CA3AF;font-size:10px;text-align:center;vertical-align:middle;width:8%}@media print{@page{size:A4 landscape;margin:1cm}.np{display:none}}';
+function exportPDF(yid,sched,banners,sc,zoomDays,label,acY,collect){
   const yd=sched[yid]||EM();const tab=YTABS.find(t=>t.id===yid);
   const effectiveZD=(zoomDays&&zoomDays[yid])?zoomDays[yid]:(tab?tab.zD:[]);
   const occ={};DAYS.forEach(day=>{occ[day]={};(yd[day]||[]).forEach(c=>{const sp=c.endH-c.startH;occ[day][c.startH]={span:sp,cell:c};for(let i=1;i<sp;i++)occ[day][c.startH+i]={skip:true};});});
@@ -87,8 +88,30 @@ function exportPDF(yid,sched,banners,sc,zoomDays,label,acY){
   }
   const banner=(banners&&banners[yid])||"";
   const bHtml=banner?'<div style="background:#DBEAFE;border-right:4px solid #1E3A8A;border-radius:7px;padding:7px 12px;margin-bottom:10px;font-size:11px;color:#1E3A8A;font-weight:600">'+banner+'</div>':"";
+  const section='<h1>המחלקה למדעי התזונה - אריאל</h1><div class="sub">'+label+' | '+acY+'</div>'+bHtml+'<table><thead><tr><th style="width:8%">שעה</th>'+DAYS.map(d=>'<th class="'+(effectiveZD.includes(d)?"z":"")+'">'+d+(effectiveZD.includes(d)?" ZOOM":"")+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table>';
+  if(collect){collect.push(section);return;}
   const win=window.open("","_blank");if(!win){alert("אפשר חלוניות קופצות");return;}
-  win.document.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;direction:rtl;padding:16px;font-size:11px}h1{font-size:15px;color:#3B0764;text-align:center;margin-bottom:3px}.sub{text-align:center;color:#6B7280;font-size:10px;margin-bottom:10px}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#F5F3FF;color:#5B21B6;font-size:11px;font-weight:700;padding:6px 3px;border:1px solid #DDD6FE;text-align:center}th.z{background:#DBEFFE;color:#0369A1}td{border:1px solid #E5E7EB;vertical-align:top;height:38px}.tc{background:#FAFAFA;color:#9CA3AF;font-size:10px;text-align:center;vertical-align:middle;width:8%}@media print{@page{size:A4 landscape;margin:1cm}.np{display:none}}</style></head><body><h1>המחלקה למדעי התזונה - אריאל</h1><div class="sub">'+label+' | '+acY+'</div>'+bHtml+'<table><thead><tr><th style="width:8%">שעה</th>'+DAYS.map(d=>'<th class="'+(effectiveZD.includes(d)?"z":"")+'">'+d+(effectiveZD.includes(d)?" ZOOM":"")+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table><div class="np" style="margin-top:12px;text-align:center"><button onclick="window.print()" style="padding:8px 20px;background:#7C3AED;color:#fff;border:none;border-radius:7px;font-size:13px;cursor:pointer">הדפס / PDF</button></div></body></html>');
+  win.document.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>'+GRID_PDF_STYLE+'</style></head><body>'+section+'<div class="np" style="margin-top:12px;text-align:center"><button onclick="window.print()" style="padding:8px 20px;background:#7C3AED;color:#fff;border:none;border-radius:7px;font-size:13px;cursor:pointer">הדפס / PDF</button></div></body></html>');
+  win.document.close();
+}
+
+function exportYearPDF(sched,banners,sc,zoomDays,acY){
+  const parts=[];
+  YTABS.forEach(t=>exportPDF(t.id,sched,banners,sc,zoomDays,t.lbl,acY,parts));
+  const win=window.open("","_blank");if(!win){alert("אפשר חלוניות קופצות");return;}
+  win.document.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>'+GRID_PDF_STYLE+'.pb{page-break-after:always;break-after:page}</style></head><body>'+parts.map(x=>'<div class="pb">'+x+'</div>').join("")+'<div class="np" style="margin-top:12px;text-align:center"><button onclick="window.print()" style="padding:8px 20px;background:#7C3AED;color:#fff;border:none;border-radius:7px;font-size:13px;cursor:pointer">הדפס / PDF</button></div></body></html>');
+  win.document.close();
+}
+function exportStaffAllPDF(staff,sc,acY){
+  const _sc=sc||{};const cell='border:1px solid #E5E7EB;padding:5px 7px;font-size:11px;';
+  const tot=d=>[...(d.courses||[]),...(d.ext||[]),...(d.bonuses||[])].reduce((a,c)=>a+(parseFloat(c.ss)||0),0);
+  const full=n=>(_sc[n]&&_sc[n].full)||n;
+  const sum=staff.map(d=>'<tr><td style="'+cell+'font-weight:600">'+full(d.name)+'</td><td style="'+cell+'text-align:center">'+tot(d).toFixed(2)+'</td><td style="'+cell+'text-align:center">'+(tot(d)/2).toFixed(2)+'</td><td style="'+cell+'">'+(d.note||"")+'</td></tr>').join("");
+  const sec=d=>{const col=_sc[d.name]||{c:"#374151",bg:"#F9FAFB"};const hs='background:'+col.bg+';color:'+col.c+';border:1px solid '+col.c+'30;padding:5px 7px;font-size:11px;font-weight:700;';
+    const rows=(arr,kind)=>(arr||[]).map(c=>'<tr><td style="'+cell+'font-weight:600">'+(c.n||"")+'</td><td style="'+cell+'">'+(kind==="ext"?(c.dept||""):kind==="bonus"?"גמול":"קורס מחלקה")+'</td><td style="'+cell+'text-align:center">'+(c.sem||"")+'</td><td style="'+cell+'text-align:center">'+(c.day||"")+'</td><td style="'+cell+'text-align:center">'+(c.time||"")+'</td><td style="'+cell+'text-align:center;font-weight:700;color:'+col.c+'">'+(parseFloat(c.ss)||0).toFixed(2)+'</td></tr>').join("");
+    return '<div style="page-break-inside:avoid;margin-bottom:16px"><h2 style="font-size:14px;color:'+col.c+';margin-bottom:4px">'+full(d.name)+' <span style="font-size:11px;color:#6B7280;font-weight:400">— '+tot(d).toFixed(2)+' שס / '+(tot(d)/2).toFixed(2)+' שש</span></h2>'+(d.note?'<div style="font-size:10px;color:#B45309;margin-bottom:4px">'+d.note+'</div>':"")+'<table style="width:100%;border-collapse:collapse"><thead><tr><th style="'+hs+'text-align:right">קורס</th><th style="'+hs+'text-align:right">סוג / חוג</th><th style="'+hs+'">סמ</th><th style="'+hs+'">יום</th><th style="'+hs+'">שעות</th><th style="'+hs+'">שס</th></tr></thead><tbody>'+rows(d.courses,"in")+rows(d.ext,"ext")+rows(d.bonuses,"bonus")+'</tbody></table></div>';};
+  const win=window.open("","_blank");if(!win){alert("אפשר חלוניות קופצות");return;}
+  win.document.write('<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;direction:rtl;padding:18px;font-size:11px}@media print{@page{size:A4;margin:1.2cm}.np{display:none}}</style></head><body><h1 style="font-size:17px;color:#3B0764;text-align:center">המחלקה למדעי התזונה - אריאל</h1><div style="text-align:center;color:#6B7280;margin-bottom:12px">שעות סגל — כלל הסגל | '+acY+'</div><table style="width:100%;border-collapse:collapse;margin-bottom:18px"><thead><tr><th style="background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;padding:6px;text-align:right">מרצה</th><th style="background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;padding:6px">שס</th><th style="background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;padding:6px">שש</th><th style="background:#F5F3FF;color:#5B21B6;border:1px solid #DDD6FE;padding:6px;text-align:right">הערה</th></tr></thead><tbody>'+sum+'</tbody></table>'+staff.map(sec).join("")+'<div class="np" style="margin-top:12px;text-align:center"><button onclick="window.print()" style="padding:8px 20px;background:#7C3AED;color:#fff;border:none;border-radius:7px;font-size:13px;cursor:pointer">הדפס / PDF</button></div></body></html>');
   win.document.close();
 }
 
@@ -242,6 +265,26 @@ function StaffColorsModal({sc,onSave,onClose}){
 }
 
 // ══ StatsPanel — "שעות סגל" ══
+function ScheduleYearBar({acY,schedSaved,onCopy}){
+  const[src,setSrc]=useState("");
+  const others=AYS.filter(y=>y!==acY);
+  return h("div",{style:{padding:"10px 14px",borderBottom:"1px solid #EDE9FE",background:schedSaved?"#F5F3FF":"#FFFBEB",display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}},
+    h("span",{style:{fontWeight:700,fontSize:13,color:"#3B0764"}},"מערכת שעות — "+acY),
+    h("span",{style:{fontSize:11,color:schedSaved?"#6B7280":"#92400E"}},schedSaved?"נשמרה בנפרד לשנה זו":"טרם נבנתה מערכת לשנה זו — אפשר להתחיל ריק או להעתיק משנה אחרת; כל עריכה תישמר רק ב"+acY),
+    h("div",{style:{flex:1}}),
+    h("select",{value:src,onChange:e=>setSrc(e.target.value),style:{border:"1px solid #DDD6FE",borderRadius:8,padding:"4px 8px",fontSize:11,background:"#fff"}},h("option",{value:""},"העתק מערכת שעות משנה..."),others.map(y=>h("option",{key:y,value:y},y))),
+    h("button",{onClick:()=>{if(src){onCopy(src);setSrc("");}},disabled:!src,style:{padding:"5px 12px",borderRadius:8,border:"1px solid #DDD6FE",background:src?"#7C3AED":"#E5E7EB",color:src?"#fff":"#9CA3AF",fontSize:11,fontWeight:600,cursor:src?"pointer":"default"}},"העתק"));
+}
+function StaffYearBar({acY,staffSaved,onCopy}){
+  const[src,setSrc]=useState("");
+  const others=AYS.filter(y=>y!==acY);
+  return h("div",{style:{padding:"10px 14px",borderBottom:"1px solid #EDE9FE",background:staffSaved?"#F5F3FF":"#FFFBEB",display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}},
+    h("span",{style:{fontWeight:700,fontSize:13,color:"#3B0764"}},"שעות סגל — "+acY),
+    h("span",{style:{fontSize:11,color:staffSaved?"#6B7280":"#92400E"}},staffSaved?"נשמר בנפרד לשנה זו":"טרם נשמר לשנה זו — מוצג עותק התחלתי; כל עריכה תישמר רק ב"+acY),
+    h("div",{style:{flex:1}}),
+    h("select",{value:src,onChange:e=>setSrc(e.target.value),style:{border:"1px solid #DDD6FE",borderRadius:8,padding:"4px 8px",fontSize:11,background:"#fff"}},h("option",{value:""},"העתק שעות סגל משנה..."),others.map(y=>h("option",{key:y,value:y},y))),
+    h("button",{onClick:()=>{if(src){onCopy(src);setSrc("");}},disabled:!src,style:{padding:"5px 12px",borderRadius:8,border:"1px solid #DDD6FE",background:src?"#7C3AED":"#E5E7EB",color:src?"#fff":"#9CA3AF",fontSize:11,fontWeight:600,cursor:src?"pointer":"default"}},"העתק"));
+}
 function StatsPanel({staff,sched,sc,onUpdate}){
   const lecSchedule=useMemo(()=>computeLecSchedule(sched),[sched]);
   const upField=(si,sec,idx,field,val)=>{const next=JSON.parse(JSON.stringify(staff));next[si][sec][idx][field]=(field==="n"||field==="dept"||field==="sem"||field==="day"||field==="time")?val:(parseFloat(val)||0);onUpdate(next);};
@@ -346,17 +389,30 @@ function ConflictsPanel({cfls}){
   return h("div",{style:{padding:18}},h("div",{style:{fontWeight:700,color:"#991B1B",fontSize:14,marginBottom:12}},"חפיפות ("+cfls.length+")"),cfls.map((cf,i)=>h("div",{key:i,style:{background:"#FEF2F2",border:"1.5px solid #FCA5A5",borderRadius:11,padding:12,marginBottom:9}},h("div",{style:{fontWeight:700,color:"#991B1B",fontSize:12,marginBottom:6}},"חפיפה — "+cf.lec+" — "+cf.day),h("div",{style:{display:"flex",flexWrap:"wrap",gap:5}},cf.slots.map((sl,j)=>{const tl=YTABS.find(t=>t.id===sl.yid);return h("span",{key:j,style:{background:"#fff",border:"1px solid #FCA5A5",borderRadius:999,padding:"2px 8px",fontSize:10,color:"#7F1D1D"}},(tl?tl.lbl:sl.yid)+": "+sl.course);})))));
 }
 
+const BK_ROWS=[["sched","sched_"],["staff","staff_"],["banners","banners_"],["staffColors","staffcolors_"],["zoomDays","zoom_"],["y4plan","y4planc_"]];
 function BackupModal({acY,sched,staff,banners,sc,zoomDays,onRestore,onClose}){
-  const[msg,setMsg]=useState("");
-  const doExport=()=>{const yk=getYK(acY);const bk={year:acY,yearKey:yk,date:new Date().toISOString(),sched,staff,banners,staffColors:sc,zoomDays};const blob=new Blob([JSON.stringify(bk,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="backup_"+yk+"_"+new Date().toLocaleDateString("he-IL").replace(/\//g,"-")+".json";a.click();URL.revokeObjectURL(url);setMsg("הגיבוי הורד!");};
-  const doImport=(e)=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(!d.sched&&!d.staff)throw new Error("קובץ לא תקין");onRestore(d);setMsg("השחזור הצליח!");}catch(err){setMsg("שגיאה: "+err.message);}};reader.readAsText(file);};
+  const[msg,setMsg]=useState("");const[busy,setBusy]=useState(false);
+  const doExport=async()=>{setBusy(true);setMsg("מכין גיבוי של כל המערכת...");
+    try{const years={};const cur={sched,staff,banners,staffColors:sc,zoomDays};
+      for(let i=0;i<AYS.length;i++){const y=AYS[i],yk=AYS_KEYS[i];const o={year:y};let any=false;
+        for(const[f,pre]of BK_ROWS){let v=(y===acY&&cur[f]!==undefined)?cur[f]:await dbLoad(pre+yk);if(v!=null){o[f]=v;any=true;}}
+        if(any)years[yk]=o;}
+      const bk={type:"full",date:new Date().toISOString(),years};
+      const blob=new Blob([JSON.stringify(bk,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="backup_all_"+new Date().toLocaleDateString("he-IL").replace(/\//g,"-")+".json";a.click();URL.revokeObjectURL(url);
+      setMsg("הגיבוי הורד! כולל "+Object.keys(years).length+" שנים.");}catch(err){setMsg("שגיאה: "+err.message);}
+    setBusy(false);};
+  const writeYear=async(yk,o)=>{for(const[f,pre]of BK_ROWS){if(o[f]!==undefined&&o[f]!==null)await dbSave(pre+yk,o[f]);}};
+  const doImport=(e)=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=async ev=>{try{const d=JSON.parse(ev.target.result);
+    if(d.type==="full"&&d.years){const keys=Object.keys(d.years);if(!keys.length)throw new Error("הקובץ ריק");if(!window.confirm("לשחזר את כל המערכת מגיבוי מתאריך "+new Date(d.date).toLocaleDateString("he-IL")+"? ייכתבו "+keys.length+" שנים: "+keys.map(k=>d.years[k].year||k).join(", ")+". שנים שלא בקובץ לא ישתנו."))return;setBusy(true);for(const k of keys)await writeYear(k,d.years[k]);setMsg("השחזור הצליח! טוען מחדש...");setTimeout(()=>window.location.reload(),900);}
+    else{if(!d.sched&&!d.staff)throw new Error("קובץ לא תקין");const yk=d.yearKey||getYK(acY);const yn=d.year||yk;if(!window.confirm("זה גיבוי של שנה אחת ("+yn+"). לשחזר אותו אל "+yn+" בלבד?"))return;setBusy(true);await writeYear(yk,{sched:d.sched,staff:d.staff,banners:d.banners,staffColors:d.staffColors,zoomDays:d.zoomDays,y4plan:d.y4plan});setMsg("השחזור הצליח! טוען מחדש...");setTimeout(()=>window.location.reload(),900);}
+    }catch(err){setMsg("שגיאה: "+err.message);setBusy(false);}};reader.readAsText(file);};
   return h("div",{style:{position:"relative",zIndex:50}},
     h("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.45)"},onClick:onClose}),
     h("div",{style:{position:"fixed",top:"50%",left:"50%",transform:"translate(-50%,-50%)",background:"#fff",borderRadius:16,padding:24,width:360,maxWidth:"94vw",zIndex:51,direction:"rtl",boxShadow:"0 20px 60px rgba(0,0,0,0.2)"}},
       h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}},h("div",{style:{fontWeight:700,fontSize:15,color:"#3B0764"}},"גיבוי ושחזור"),h("button",{onClick:onClose,style:{background:"none",border:"none",fontSize:20,color:"#9CA3AF"}},"✕")),
-      h("div",{style:{fontSize:11,color:"#6B7280",marginBottom:14,background:"#F9FAFB",borderRadius:8,padding:"8px 12px",lineHeight:1.7}},"לפני כל עדכון קובץ — גבי!"),
+      h("div",{style:{fontSize:11,color:"#6B7280",marginBottom:14,background:"#F9FAFB",borderRadius:8,padding:"8px 12px",lineHeight:1.7}},"גיבוי אחד לכל המערכת: כל השנים, כולל שעות סגל ותוכנית שנה ד׳. שחזור מחזיר את כל מה שבקובץ. לפני כל עדכון קובץ — גבי!"),
       h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}},
-        h("button",{onClick:doExport,style:{padding:"14px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#059669,#065F46)",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer",textAlign:"center"}},h("div",{style:{fontSize:20,marginBottom:4}},"⬇️"),h("div",null,"גיבוי")),
+        h("button",{onClick:doExport,disabled:busy,style:{padding:"14px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#059669,#065F46)",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer",textAlign:"center"}},h("div",{style:{fontSize:20,marginBottom:4}},"⬇️"),h("div",null,busy?"...":"גיבוי כל המערכת")),
         h("label",{style:{padding:"14px",borderRadius:10,border:"2px dashed #7C3AED",background:"#F5F3FF",color:"#5B21B6",fontSize:13,fontWeight:700,cursor:"pointer",textAlign:"center",display:"block"}},h("div",{style:{fontSize:20,marginBottom:4}},"⬆️"),h("div",null,"שחזור"),h("input",{type:"file",accept:".json",onChange:doImport,style:{display:"none"}}))),
       msg&&h("div",{style:{padding:"8px 12px",borderRadius:8,background:msg.includes("שגיאה")?"#FEF2F2":"#F0FDF4",color:msg.includes("שגיאה")?"#991B1B":"#166534",fontSize:12,fontWeight:600,textAlign:"center"}},msg)));
 }
@@ -463,6 +519,11 @@ function App(){
   const[zoomDays,setZoomDays]=useState(()=>JSON.parse(JSON.stringify(DEFAULT_ZOOM)));
   const[y4plan,setY4plan]=useState(()=>JSON.parse(JSON.stringify(DEFAULT_Y4PLAN)));
   const y4Timer=useRef(null);
+  const[staffSaved,setStaffSaved]=useState(true);
+  const loadingRef=useRef(false);
+  const[schedSaved,setSchedSaved]=useState(true);
+  const[pdfY,setPdfY]=useState(null);
+  const[pdfData,setPdfData]=useState(null);
   const[dbSt,setDbSt]=useState("loading");
   const[ay,sAy]=useState("y1a");
   const[view,sView]=useState("schedule");
@@ -476,16 +537,20 @@ function App(){
   const schedTimer=useRef(null);const staffTimer=useRef(null);
 
   useEffect(()=>{
-    setDbSt("loading");
+    setDbSt("loading");loadingRef.current=true;
     const yk=getYK(acY);
     Promise.all([dbLoad("sched_"+yk),dbLoad("staff_"+yk),dbLoad("banners_"+yk),dbLoad("staffcolors_"+yk),dbLoad("zoom_"+yk)]).then(([sc2,st,bn,scl,zm])=>{
-      if(sc2)setSched(sc2);else setSched(fresh());
-      if(st)setStaff(st);
-      if(bn)setBanners(bn);
-      if(scl)setSc(scl);
-      if(zm)setZoomDays(zm);
-      setDbSt("ok");
-    }).catch(()=>setDbSt("error"));
+      const cp=o=>JSON.parse(JSON.stringify(o));
+      const yIdx=AYS.indexOf(acY);const emptySched=()=>{const o={};YTABS.forEach(t=>{o[t.id]=EM();});return o;};
+      setSched(sc2?sc2:(yIdx>=2?emptySched():fresh()));
+      setSchedSaved(!!sc2);
+      setStaff(st?st:cp(DEFAULT_STAFF));
+      setStaffSaved(!!st);
+      setBanners(bn?bn:(yIdx>=2?{}:cp(DEFAULT_BANNERS)));
+      setSc(scl?scl:cp(DEFAULT_STAFF_COLORS));
+      setZoomDays(zm?zm:cp(DEFAULT_ZOOM));
+      setDbSt("ok");loadingRef.current=false;
+    }).catch(()=>{setDbSt("error");loadingRef.current=false;});
   },[acY]);
 
   useEffect(()=>{const yk=getYK(acY);if(yk!=="tshpch")return;dbLoad("y4planc_"+yk).then(d=>{setY4plan((d&&d.periods)?y4Fill(d):JSON.parse(JSON.stringify(DEFAULT_Y4PLAN)));});const ch=dbSub("y4planc_"+yk,nd=>setY4plan(nd));return()=>sb.removeChannel(ch);},[acY]);
@@ -495,8 +560,8 @@ function App(){
   useEffect(()=>{const yk=getYK(acY);const ch=dbSub("banners_"+yk,nd=>setBanners(nd));return()=>sb.removeChannel(ch);},[acY]);
   useEffect(()=>{const yk=getYK(acY);const ch=dbSub("zoom_"+yk,nd=>setZoomDays(nd));;return()=>sb.removeChannel(ch);},[acY]);
 
-  const saveSchedDB=useCallback((nd)=>{clearTimeout(schedTimer.current);setSaving(true);schedTimer.current=setTimeout(async()=>{const yk=getYK(acY);const ok=await dbSave("sched_"+yk,nd);setSaving(false);setDbSt(ok?"ok":"error");},700);},[acY]);
-  const saveStaffDB=useCallback((nd)=>{clearTimeout(staffTimer.current);setSaving(true);staffTimer.current=setTimeout(async()=>{const yk=getYK(acY);const ok=await dbSave("staff_"+yk,nd);setSaving(false);setDbSt(ok?"ok":"error");},700);},[acY]);
+  const saveSchedDB=useCallback((nd)=>{if(loadingRef.current)return;setSchedSaved(true);clearTimeout(schedTimer.current);setSaving(true);schedTimer.current=setTimeout(async()=>{const yk=getYK(acY);const ok=await dbSave("sched_"+yk,nd);setSaving(false);setDbSt(ok?"ok":"error");},700);},[acY]);
+  const saveStaffDB=useCallback((nd)=>{if(loadingRef.current)return;clearTimeout(staffTimer.current);setSaving(true);staffTimer.current=setTimeout(async()=>{const yk=getYK(acY);const ok=await dbSave("staff_"+yk,nd);setSaving(false);setDbSt(ok?"ok":"error");},700);},[acY]);
   const saveBannersDB=useCallback((nd)=>{const yk=getYK(acY);dbSave("banners_"+yk,nd);},[acY]);
   const saveScDB=useCallback((nd)=>{const yk=getYK(acY);dbSave("staffcolors_"+yk,nd);},[acY]);
   const saveZoomDB=useCallback((nd)=>{const yk=getYK(acY);dbSave("zoom_"+yk,nd);},[acY]);
@@ -507,7 +572,13 @@ function App(){
 
   const handleSave=useCallback((day,form)=>{setSched(prev=>{const yd=Object.assign({},prev[ay]);const ex=(yd[day]||[]).filter(c=>c!==modal.cell);ex.push(form);ex.sort((a,b)=>a.startH-b.startH);yd[day]=ex;const next=Object.assign({},prev,{[ay]:yd});saveSchedDB(next);return next;});sModal(null);},[ay,modal,saveSchedDB]);
   const handleDelete=useCallback((day,cell)=>{setSched(prev=>{const yd=Object.assign({},prev[ay]);yd[day]=(yd[day]||[]).filter(c=>c!==cell);const next=Object.assign({},prev,{[ay]:yd});saveSchedDB(next);return next;});sModal(null);},[ay,saveSchedDB]);
-  const handleStaffUpdate=useCallback((next)=>{setStaff(next);saveStaffDB(next);},[saveStaffDB]);
+  useEffect(()=>{setPdfY(null);setPdfData(null);},[acY]);
+  useEffect(()=>{if(!pdfY||pdfY===acY){setPdfData(null);return;}let dead=false;setPdfData("loading");const yk=getYK(pdfY);const cp=o=>JSON.parse(JSON.stringify(o));
+    Promise.all([dbLoad("sched_"+yk),dbLoad("staff_"+yk),dbLoad("banners_"+yk),dbLoad("staffcolors_"+yk),dbLoad("zoom_"+yk)]).then(([a,b,c,d,e])=>{if(dead)return;setPdfData({sched:a||cp(DEFAULT_SCHED),staff:b||cp(DEFAULT_STAFF),banners:c||cp(DEFAULT_BANNERS),sc:d||cp(DEFAULT_STAFF_COLORS),zoomDays:e||cp(DEFAULT_ZOOM)});}).catch(()=>{if(!dead)setPdfData(null);});
+    return()=>{dead=true;};},[pdfY,acY]);
+  const handleStaffUpdate=useCallback((next)=>{setStaff(next);setStaffSaved(true);saveStaffDB(next);},[saveStaffDB]);
+  const copySchedFrom=useCallback(async(srcY)=>{if(!srcY||srcY===acY)return;const sk=getYK(srcY);const sd=await dbLoad("sched_"+sk);if(!sd){window.alert("אין מערכת שעות שמורה ב"+srcY+" להעתקה.");return;}if(!window.confirm("להעתיק את מערכת השעות מ"+srcY+" אל "+acY+"? זה יחליף את מערכת השעות של "+acY+" בלבד ("+srcY+" לא ישתנה)."))return;const bn=await dbLoad("banners_"+sk);const zm=await dbLoad("zoom_"+sk);const yk=getYK(acY);setSched(sd);setSchedSaved(true);await dbSave("sched_"+yk,sd);if(bn){setBanners(bn);await dbSave("banners_"+yk,bn);}if(zm){setZoomDays(zm);await dbSave("zoom_"+yk,zm);}},[acY]);
+  const copyStaffFrom=useCallback(async(srcY)=>{if(!srcY||srcY===acY)return;const sk=getYK(srcY);const st=await dbLoad("staff_"+sk);if(!st){window.alert("אין שעות סגל שמורות ב"+srcY+" להעתקה.");return;}if(!window.confirm("להעתיק את שעות הסגל מ"+srcY+" אל "+acY+"? זה יחליף את שעות הסגל של "+acY+" בלבד ("+srcY+" לא ישתנה)."))return;const cl=await dbLoad("staffcolors_"+sk);const yk=getYK(acY);setStaff(st);setStaffSaved(true);await dbSave("staff_"+yk,st);if(cl){setSc(cl);await dbSave("staffcolors_"+yk,cl);}},[acY]);
   const handleBannerSave=useCallback((yid,txt)=>{setBanners(prev=>{const next=Object.assign({},prev,{[yid]:txt});saveBannersDB(next);return next;});setBannerModal(null);},[saveBannersDB]);
   const handleScSave=useCallback((newSc)=>{setSc(newSc);saveScDB(newSc);setColorsModal(false);},[saveScDB]);
   const handleToggleZoom=useCallback((yid,day)=>{setZoomDays(prev=>{const cur=(prev[yid])||(YTABS.find(t=>t.id===yid)?.zD||[]);const next={...prev,[yid]:cur.includes(day)?cur.filter(d=>d!==day):[...cur,day]};saveZoomDB(next);return next;});},[saveZoomDB]);
@@ -520,14 +591,19 @@ function App(){
   const staffNames=Object.keys(sc||{});
 
   // PDF menu — per year + per lecturer (dynamic from sc)
-  const pdfItems=[
-    {label:"── לפי שנתון ──",fn:null},
+  const pYear=pdfY||acY;
+  const pd=(pdfY&&pdfY!==acY)?(pdfData&&pdfData!=="loading"?pdfData:null):{sched,staff,banners,sc,zoomDays};
+  const pdfItems=!pd?[{label:"טוען נתוני "+pYear+"...",fn:null}]:[
+    {label:"── כל "+pYear+" ──",fn:null},
+    {label:"כל מערכות השנה (כל השנתונים והסמסטרים)",fn:()=>exportYearPDF(pd.sched,pd.banners,pd.sc,pd.zoomDays,pYear)},
+    {label:"שעות סגל — כלל הסגל",fn:()=>exportStaffAllPDF(pd.staff,pd.sc,pYear)},
+    {label:"── מערכת לפי שנתון וסמסטר ──",fn:null},
     {label:"תואר ראשון",fn:null},
-    ...bsc.map(t=>({label:t.lbl,fn:()=>exportPDF(t.id,sched,banners,sc,zoomDays,t.lbl,acY)})),
+    ...bsc.map(t=>({label:t.lbl,fn:()=>exportPDF(t.id,pd.sched,pd.banners,pd.sc,pd.zoomDays,t.lbl,pYear)})),
     {label:"תואר שני",fn:null},
-    ...msc.map(t=>({label:t.lbl,fn:()=>exportPDF(t.id,sched,banners,sc,zoomDays,t.lbl,acY)})),
-    {label:"── לפי מרצה ──",fn:null},
-    ...staff.map(s=>({label:(sc[s.name]&&sc[s.name].full)||s.name,fn:()=>exportLecturerPDF(s.name,staff,sc,acY)})),
+    ...msc.map(t=>({label:t.lbl,fn:()=>exportPDF(t.id,pd.sched,pd.banners,pd.sc,pd.zoomDays,t.lbl,pYear)})),
+    {label:"── שעות סגל לפי איש סגל ──",fn:null},
+    ...pd.staff.map(x=>({label:(pd.sc[x.name]&&pd.sc[x.name].full)||x.name,fn:()=>exportLecturerPDF(x.name,pd.staff,pd.sc,pYear)})),
   ];
 
   const dot=h("span",{style:{width:8,height:8,borderRadius:"50%",display:"inline-block",background:saving?"#FCD34D":dbSt==="ok"?"#34D399":"#F87171",marginLeft:4}});
@@ -552,13 +628,16 @@ function App(){
         h("div",{style:{position:"relative"}},
           h("button",{onClick:()=>setPdf(!pdfOpen),style:{padding:"5px 12px",borderRadius:8,border:"1px solid #DDD6FE",background:"#fff",color:"#5B21B6",fontSize:11,fontWeight:600}},"🖨️ PDF ▾"),
           pdfOpen&&h("div",{style:{position:"absolute",top:"110%",left:0,background:"#fff",border:"1px solid #DDD6FE",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,0.12)",zIndex:100,minWidth:260,maxHeight:400,overflowY:"auto",overflow:"hidden auto",direction:"rtl"}},
+            h("div",{style:{padding:"9px 14px",background:"#F5F3FF",borderBottom:"1px solid #DDD6FE",display:"flex",gap:8,alignItems:"center"}},h("span",{style:{fontSize:11,fontWeight:700,color:"#5B21B6"}},"שנה להדפסה:"),h("select",{value:pYear,onChange:e=>setPdfY(e.target.value===acY?null:e.target.value),style:{flex:1,border:"1px solid #DDD6FE",borderRadius:7,padding:"3px 6px",fontSize:11,background:"#fff"}},AYS.map(y=>h("option",{key:y,value:y},y)))),
             pdfItems.map((item,i)=>item.fn?h("button",{key:i,onClick:()=>{item.fn();setPdf(false);},style:{width:"100%",padding:"9px 14px",border:"none",background:"none",textAlign:"right",fontSize:11,color:"#374151",cursor:"pointer",borderBottom:"1px solid #F3F4F6",fontFamily:"inherit"},onMouseEnter:e=>e.currentTarget.style.background="#F5F3FF",onMouseLeave:e=>e.currentTarget.style.background="none"},item.label):h("div",{key:i,style:{padding:"5px 14px",fontSize:10,color:"#9CA3AF",background:"#FAFAFA",borderBottom:"1px solid #F3F4F6",fontWeight:600}},item.label))))),
       view==="schedule"&&h("div",{style:{background:"#fff",borderRadius:10,padding:"9px 14px",marginBottom:10,border:"0.5px solid #EDE9FE",display:"flex",flexWrap:"wrap",gap:5,alignItems:"center"}},
         h("span",{style:{fontSize:10,color:"#9CA3AF",fontWeight:600}},"סגל:"),
         Object.entries(sc).map(([n,v])=>h("span",{key:n,style:{background:v.bg,color:v.c,borderRadius:99,padding:"2px 9px",fontSize:11,fontWeight:600,border:"1px solid "+v.c+"25"}},v.full||n))),
       h("div",{style:{background:"#fff",borderRadius:13,border:"0.5px solid #EDE9FE",overflow:"hidden"}},
         view==="schedule"&&(ay==="y4a")&&getYK(acY)==="tshpch"&&h(Y4Plan,{plan:y4plan,onChange:handleY4,acY}),
+        view==="schedule"&&AYS.indexOf(acY)>=2&&h(ScheduleYearBar,{acY,schedSaved,onCopy:copySchedFrom}),
         view==="schedule"&&!((ay==="y4a")&&getYK(acY)==="tshpch")&&h(Grid,{yid:ay,sched,banners,sc,zoomDays,cSet,onEdit:(d,sH,c)=>sModal({day:d,startH:sH,cell:c}),onBannerEdit:(yid,cur)=>setBannerModal({yid,cur}),onToggleZoom:handleToggleZoom}),
+        view==="stats"&&h(StaffYearBar,{acY,staffSaved,onCopy:copyStaffFrom}),
         view==="stats"&&h(StatsPanel,{staff,sched,sc,onUpdate:handleStaffUpdate}),
         view==="conflicts"&&h(ConflictsPanel,{cfls}))),
     pdfOpen&&h("div",{style:{position:"fixed",inset:0,zIndex:99},onClick:()=>setPdf(false)}),
